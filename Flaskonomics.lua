@@ -1364,7 +1364,7 @@ local function CreateWindow()
 	-- List: picks which list the Consumes tab shows (My list or a preset).
 	local listButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
 	listButton:SetSize(170, 20)
-	listButton:SetPoint("TOPLEFT", 110, -10)
+	listButton:SetPoint("LEFT", title, "RIGHT", 14, 0) -- after the title, whatever its length
 	local menu = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate")
 	menu:SetPoint("TOPLEFT", listButton, "BOTTOMLEFT", 0, -2)
 	menu:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
@@ -1713,7 +1713,7 @@ local function CreateSearchFrame()
 
 	local box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
 	box:SetSize(220, 20)
-	box:SetPoint("TOPLEFT", 190, -10)
+	box:SetPoint("LEFT", title, "RIGHT", 20, 0) -- after the title, whatever its length
 	box:SetAutoFocus(false)
 	box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 	box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
