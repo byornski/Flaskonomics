@@ -1196,6 +1196,21 @@ end
 -- across recipes, less what's already in your bags.
 local function ShoppingList()
 	local items, mats, byID = {}, {}, {}
+	-- Savings against the alternative: buying what you craft, crafting what
+	-- you buy. Items that can't be priced are left out and flagged.
+	local saves = { buy = 0, craft = 0, est = false, has = {}, missing = {} }
+	local function AddSaving(kind, recipe, count)
+		saves.has[kind] = true
+		local e = Evaluate(recipe, 1)
+		local buy, buyEst = BuyPrice(e)
+		if not (e.each and buy) then
+			saves.missing[kind] = true
+			return
+		end
+		local each = kind == "craft" and buy - e.each or e.each - buy
+		saves[kind] = saves[kind] + each * count
+		saves.est = saves.est or e.estimated or buyEst
+	end
 	-- Counts are per item, but an item can be on several lists (e.g. a
 	-- flask on three class presets): count each item once.
 	local seen = {}
@@ -1203,10 +1218,14 @@ local function ShoppingList()
 		if not seen[recipe.product] then
 			seen[recipe.product] = true
 			local buy = FlaskonomicsShopping.buy[recipe.product]
-			if buy then items[#items + 1] = { id = recipe.product, count = buy } end
+			if buy then
+				items[#items + 1] = { id = recipe.product, count = buy }
+				AddSaving("buy", recipe, buy)
+			end
 			Flaskonomics_LiveRecipe(recipe)
 			local craft = recipe.reagents and FlaskonomicsShopping.craft[recipe.product]
 			if craft then
+				AddSaving("craft", recipe, craft)
 				local crafts = math.ceil(craft / (recipe.yield or 1))
 				for _, r in ipairs(recipe.reagents) do
 					if r.id then
@@ -1237,7 +1256,7 @@ local function ShoppingList()
 	end
 	local itemList, itemTotal, itemEst = Price(items, false)
 	local matList, matTotal, matEst = Price(mats, true)
-	return itemList, itemTotal, itemEst, matList, matTotal, matEst
+	return itemList, itemTotal, itemEst, matList, matTotal, matEst, saves
 end
 
 -- Solid backing so windows behind don't show through. All Flaskonomics windows
@@ -1319,7 +1338,7 @@ local function CreateShoppingFrame(parent)
 		local function Money(cost, estimated)
 			return cost and (Coins(cost) .. (estimated and est or "")) or "|cff808080?|r"
 		end
-		local itemList, itemTotal, itemEst, matList, matTotal, matEst = ShoppingList()
+		local itemList, itemTotal, itemEst, matList, matTotal, matEst, saves = ShoppingList()
 		local lines = {}
 		local function Section(heading, list, total, estimated)
 			if #list == 0 then return end
@@ -1333,11 +1352,33 @@ local function CreateShoppingFrame(parent)
 			end
 			lines[#lines + 1] = { text = "|cff808080" .. heading .. " total|r", cost = Money(total, estimated) }
 		end
+		-- Green if the choice saves money, red if the alternative was cheaper.
+		-- "+?" when some items couldn't be priced and aren't included.
+		local function Saving(amount, missing)
+			local colour = amount >= 0 and "|cff40ff40" or "|cffff4040"
+			return colour .. Coins(amount) .. "|r" .. (saves.est and est or "")
+				.. (missing and " |cff808080+?|r" or "")
+		end
+		-- Per-section savings only when you're both buying and crafting;
+		-- otherwise the total says it.
+		local both = saves.has.buy and saves.has.craft
 		Section("Items", itemList, itemTotal, itemEst)
+		if both then
+			lines[#lines + 1] = { text = "|cff808080Saves vs crafting|r", cost = Saving(saves.buy, saves.missing.buy) }
+		end
 		Section("Mats", matList, matTotal, matEst)
+		if both then
+			lines[#lines + 1] = { text = "|cff808080Saves vs buying|r", cost = Saving(saves.craft, saves.missing.craft) }
+		end
 		if #itemList > 0 and #matList > 0 then
 			local total = itemTotal and matTotal and itemTotal + matTotal
 			lines[#lines + 1] = { text = "|cffffd100Total|r", cost = Money(total, itemEst or matEst) }
+		end
+		if saves.has.buy or saves.has.craft then
+			local saved = saves.buy + saves.craft
+			local label = both and "Total saved" or saves.has.craft and "Saved vs buying" or "Saved vs crafting"
+			lines[#lines + 1] = { text = "|cffffd100" .. label .. "|r",
+				cost = Saving(saved, saves.missing.buy or saves.missing.craft) }
 		end
 
 		for i, line in ipairs(lines) do
