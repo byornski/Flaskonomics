@@ -1,0 +1,46 @@
+# CraftCost
+
+A World of Warcraft: Forever addon that tells you whether to craft or buy your
+consumables, using [Auctioneer](https://auctioneeraddon.com/) scan data.
+
+## Features
+
+- **Craft or buy window** (`/craftcost` or the minimap button): your consumables
+  with craft cost, cheapest buyout and a verdict ("Craft saves 10.47g").
+  - **Have / wanted**: how many you carry against a target, with -/+ buttons.
+    Rows grey out once you have enough; set wanted to -1 to skip an item.
+    "or" rows are alternatives: both grey out when either is satisfied.
+  - **Shopping list**: add items to buy, or items to craft (their reagents are
+    totalled, less what's in your bags), with costs and a grand total.
+  - **Tabs and presets**: a Consumes tab with class presets (Resto Druid,
+    Marksman Hunter, Combat and Subtlety Rogue) and a Leatherworking tab.
+    Remove items with the X, add them from search.
+- **Search** any craftable item by name, sort by cost, sale price or profit.
+- **Tooltips** on every craftable item, and on the recipes that teach them,
+  showing craft cost and profit.
+- **Profession window panel**: cost, sale price and profit for the selected
+  recipe.
+- **Live recipes**: reagents and yields are read from the game, including
+  Forever's new recipes. Vendor prices are recorded when you visit merchants.
+
+## Commands
+
+| Command | |
+| --- | --- |
+| `/craftcost` | Open the window |
+| `/craftcost search [text]` | Open search |
+| `/craftcost [item link or name]` | Reagent breakdown, cost and profit in chat |
+| `/craftcost sync` | Re-read all recipes from the game |
+| `/craftcost reset` | Reset lists to the defaults |
+
+Prices marked `*` are estimates from Auctioneer's market value, when nothing is
+currently listed.
+
+## Requirements
+
+- World of Warcraft: Forever
+- Auctioneer (Auc-Advanced)
+
+## Licence
+
+MIT

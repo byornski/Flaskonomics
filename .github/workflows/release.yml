@@ -1,0 +1,26 @@
+# Builds the addon zip and uploads it to CurseForge (and a GitHub release)
+# when a version tag such as v1.1 is pushed.
+#
+# Needs repository secret CF_API_KEY (a CurseForge API token, from
+# https://legacy.curseforge.com/account/api-tokens) and the project ID in
+# CraftCost.toc as "## X-Curse-Project-ID: <id>".
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: BigWigsMods/packager@v2
