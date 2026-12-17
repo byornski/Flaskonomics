@@ -1196,22 +1196,28 @@ end
 -- across recipes, less what's already in your bags.
 local function ShoppingList()
 	local items, mats, byID = {}, {}, {}
+	-- Counts are per item, but an item can be on several lists (e.g. a
+	-- flask on three class presets): count each item once.
+	local seen = {}
 	for _, recipe in ipairs(Flaskonomics_Recipes) do
-		local buy = FlaskonomicsShopping.buy[recipe.product]
-		if buy then items[#items + 1] = { id = recipe.product, count = buy } end
-		Flaskonomics_LiveRecipe(recipe)
-		local craft = recipe.reagents and FlaskonomicsShopping.craft[recipe.product]
-		if craft then
-			local crafts = math.ceil(craft / (recipe.yield or 1))
-			for _, r in ipairs(recipe.reagents) do
-				if r.id then
-					local m = byID[r.id]
-					if not m then
-						m = { id = r.id, count = 0, vendor = r.vendor, price = r.price }
-						byID[r.id] = m
-						mats[#mats + 1] = m
+		if not seen[recipe.product] then
+			seen[recipe.product] = true
+			local buy = FlaskonomicsShopping.buy[recipe.product]
+			if buy then items[#items + 1] = { id = recipe.product, count = buy } end
+			Flaskonomics_LiveRecipe(recipe)
+			local craft = recipe.reagents and FlaskonomicsShopping.craft[recipe.product]
+			if craft then
+				local crafts = math.ceil(craft / (recipe.yield or 1))
+				for _, r in ipairs(recipe.reagents) do
+					if r.id then
+						local m = byID[r.id]
+						if not m then
+							m = { id = r.id, count = 0, vendor = r.vendor, price = r.price }
+							byID[r.id] = m
+							mats[#mats + 1] = m
+						end
+						m.count = m.count + r.count * crafts
 					end
-					m.count = m.count + r.count * crafts
 				end
 			end
 		end
