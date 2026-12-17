@@ -3,7 +3,7 @@
 #
 # Needs repository secret CF_API_KEY (a CurseForge API token, from
 # https://legacy.curseforge.com/account/api-tokens) and the project ID in
-# CraftCost.toc as "## X-Curse-Project-ID: <id>".
+# Flaskonomics.toc as "## X-Curse-Project-ID: <id>".
 name: Release
 
 on:

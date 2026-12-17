@@ -1,4 +1,4 @@
--- CraftCost: prices recipes from Auctioneer's last scan.
+-- Flaskonomics: prices recipes from Auctioneer's last scan.
 -- Reagents are costed by buying the cheapest listings first; anything the
 -- scan can't cover falls back to Auctioneer's market value.
 
@@ -97,13 +97,13 @@ end
 local function BuyCost(reagent, qty)
 	if reagent.vendor then
 		-- Price seen at a merchant, then the recipe's price, then a guess.
-		local price = CraftCostVendorPrices[reagent.id] or reagent.price
+		local price = FlaskonomicsVendorPrices[reagent.id] or reagent.price
 		if price then return price * qty, false end
 		local sell = select(11, GetItemInfo(reagent.id))
 		return (sell or 0) * 4 * qty, true
 	end
 
-	local vendor = CraftCostVendorPrices[reagent.id]
+	local vendor = FlaskonomicsVendorPrices[reagent.id]
 	if vendor then return vendor * qty, false end
 
 	local total, left = 0, qty
@@ -136,7 +136,7 @@ end
 -- An entry with no reagents (no recipe in the game or Recipes.lua) has no
 -- cost, and shows as missing prices.
 local function Evaluate(recipe, crafts)
-	recipe = CraftCost_LiveRecipe(recipe)
+	recipe = Flaskonomics_LiveRecipe(recipe)
 	local lines, cost, estimated = {}, recipe.reagents and 0, false
 	for _, r in ipairs(recipe.reagents or {}) do
 		local c, est
@@ -169,7 +169,7 @@ end
 
 local function Report(recipe, crafts)
 	local e = Evaluate(recipe, crafts)
-	Print(format("|cff33ff99CraftCost|r %s x%d", recipe.name, e.made))
+	Print(format("|cff33ff99Flaskonomics|r %s x%d", recipe.name, e.made))
 	for _, l in ipairs(e.lines) do
 		local r, c, est = l[1], l[2], l[3]
 		local name = format("%s x%d", ItemName(r.id), r.count * crafts)
@@ -216,38 +216,39 @@ local function Summary(recipe, crafts)
 	Print(line)
 end
 
-SLASH_CRAFTCOST1 = "/craftcost"
-SLASH_CRAFTCOST2 = "/ccost"
-SlashCmdList.CRAFTCOST = function(msg)
+SLASH_FLASKONOMICS1 = "/flaskonomics"
+SLASH_FLASKONOMICS2 = "/fko"
+SLASH_FLASKONOMICS3 = "/craftcost" -- the old name
+SlashCmdList.FLASKONOMICS = function(msg)
 	if not API() then
-		Print("|cff33ff99CraftCost|r Auctioneer isn't loaded.")
+		Print("|cff33ff99Flaskonomics|r Auctioneer isn't loaded.")
 		return
 	end
 	if msg:match("^%s*$") then
-		CraftCost_ToggleWindow()
+		Flaskonomics_ToggleWindow()
 		return
 	end
 	local searchText = msg:match("^%s*search%s*(.-)%s*$")
 	if searchText then
-		CraftCost_OpenSearch(searchText)
+		Flaskonomics_OpenSearch(searchText)
 		return
 	end
 	if msg:match("^%s*reset%s*$") then
-		CraftCost_ResetList()
-		Print("|cff33ff99CraftCost|r Lists reset to Recipes.lua.")
+		Flaskonomics_ResetList()
+		Print("|cff33ff99Flaskonomics|r Lists reset to Recipes.lua.")
 		return
 	end
 	if msg:match("^%s*sync%s*$") then
-		CraftCost_FindRecipes(true)
+		Flaskonomics_FindRecipes(true)
 		return
 	end
 	if msg:match("^%s*ui%s*$") then
-		CraftCost_DebugUI()
+		Flaskonomics_DebugUI()
 		return
 	end
 	local lookup = msg:match("^%s*id%s+(.-)%s*$")
 	if lookup then
-		CraftCost_DebugLookup(lookup)
+		Flaskonomics_DebugLookup(lookup)
 		return
 	end
 	local rest = msg:match("^%s*detail%s+(.*)$") or msg:match("^%s*detail%s*$") and ""
@@ -265,20 +266,20 @@ SlashCmdList.CRAFTCOST = function(msg)
 	local linked = tonumber(filter:match("item:(%d+)"))
 	if linked then
 		local recipe
-		for _, r in ipairs(CraftCost_Recipes) do
+		for _, r in ipairs(Flaskonomics_Recipes) do
 			if r.product == linked and r.reagents then recipe = r end
 		end
-		recipe = recipe or CraftCost_GameRecipe(linked)
+		recipe = recipe or Flaskonomics_GameRecipe(linked)
 		if recipe then
 			Report(recipe, crafts)
 		else
-			Print("|cff33ff99CraftCost|r No recipe found for " .. ItemName(linked) .. ".")
+			Print("|cff33ff99Flaskonomics|r No recipe found for " .. ItemName(linked) .. ".")
 		end
 		return
 	end
 
 	local found = false
-	for _, recipe in ipairs(CraftCost_Recipes) do
+	for _, recipe in ipairs(Flaskonomics_Recipes) do
 		if filter == "" or recipe.group == filter or recipe.tab == filter or recipe.name:lower():find(filter, 1, true) then
 			found = true
 			if detail then
@@ -289,15 +290,15 @@ SlashCmdList.CRAFTCOST = function(msg)
 		end
 	end
 	if not found and filter ~= "" then
-		found = CraftCost_ReportByName(filter, crafts)
+		found = Flaskonomics_ReportByName(filter, crafts)
 	end
 	if not found then
-		Print("|cff33ff99CraftCost|r No recipe matches \"" .. filter .. "\". Usage: /craftcost (window), /craftcost [detail] [crafts] [name]")
+		Print("|cff33ff99Flaskonomics|r No recipe matches \"" .. filter .. "\". Usage: /fko (window), /fko [detail] [crafts] [name]")
 	end
 end
 
 local function DefaultTab()
-	return CraftCost_Tabs and CraftCost_Tabs[1] and CraftCost_Tabs[1].key or "consumes"
+	return Flaskonomics_Tabs and Flaskonomics_Tabs[1] and Flaskonomics_Tabs[1].key or "consumes"
 end
 
 -- Tooltip: show craft cost and profit on products, and on the recipe items
@@ -306,7 +307,7 @@ local byProduct, byName = {}, {}
 local function RebuildIndex()
 	wipe(byProduct)
 	wipe(byName)
-	for _, recipe in ipairs(CraftCost_Recipes) do
+	for _, recipe in ipairs(Flaskonomics_Recipes) do
 		if recipe.reagents then
 			byProduct[recipe.product] = recipe
 			byName[recipe.name:lower()] = recipe
@@ -316,11 +317,11 @@ end
 RebuildIndex()
 
 -- Your lists: which items are on which tab, in order. Saved in
--- CraftCostSettings.list as { product, name, tab, alt } and edited with the
+-- FlaskonomicsSettings.list as { product, name, tab, alt } and edited with the
 -- X on the window and + in search. Recipes.lua is the starting list, and
 -- still supplies fallback reagents and vendor markings for its items.
 local fileRecipes = {}
-for _, recipe in ipairs(CraftCost_Recipes) do fileRecipes[#fileRecipes + 1] = recipe end
+for _, recipe in ipairs(Flaskonomics_Recipes) do fileRecipes[#fileRecipes + 1] = recipe end
 local fileByProduct = {}
 for _, recipe in ipairs(fileRecipes) do fileByProduct[recipe.product] = recipe end
 
@@ -332,13 +333,13 @@ local function DefaultList()
 	return list
 end
 
--- Rebuild CraftCost_Recipes (in place: other code holds the table) from the
+-- Rebuild Flaskonomics_Recipes (in place: other code holds the table) from the
 -- saved list.
 local function ApplyList()
-	wipe(CraftCost_Recipes)
-	for _, e in ipairs(CraftCostSettings.list) do
+	wipe(Flaskonomics_Recipes)
+	for _, e in ipairs(FlaskonomicsSettings.list) do
 		local base = fileByProduct[e.product]
-		CraftCost_Recipes[#CraftCost_Recipes + 1] = {
+		Flaskonomics_Recipes[#Flaskonomics_Recipes + 1] = {
 			name = e.name or (base and base.name) or ItemName(e.product),
 			product = e.product,
 			tab = e.tab,
@@ -349,75 +350,75 @@ local function ApplyList()
 		}
 	end
 	RebuildIndex()
-	if CraftCost_RefreshWindow then CraftCost_RefreshWindow() end
+	if Flaskonomics_RefreshWindow then Flaskonomics_RefreshWindow() end
 end
 
-function CraftCost_LoadList()
-	CraftCostSettings.list = CraftCostSettings.list or DefaultList()
+function Flaskonomics_LoadList()
+	FlaskonomicsSettings.list = FlaskonomicsSettings.list or DefaultList()
 	ApplyList()
 end
 
-function CraftCost_ResetList()
-	CraftCostSettings.list = DefaultList()
-	CraftCostSettings.seeded = nil
-	CraftCostSettings.consumeSet = nil
+function Flaskonomics_ResetList()
+	FlaskonomicsSettings.list = DefaultList()
+	FlaskonomicsSettings.seeded = nil
+	FlaskonomicsSettings.consumeSet = nil
 	ApplyList()
 end
 
 local function SameTab(a, b) return (a or DefaultTab()) == (b or DefaultTab()) end
 
-function CraftCost_InList(product, tab)
-	for _, e in ipairs(CraftCostSettings.list or {}) do
+function Flaskonomics_InList(product, tab)
+	for _, e in ipairs(FlaskonomicsSettings.list or {}) do
 		if e.product == product and SameTab(e.tab, tab) then return true end
 	end
 	return false
 end
 
-function CraftCost_AddEntry(product, name, tab)
-	if not product or CraftCost_InList(product, tab) then return end
+function Flaskonomics_AddEntry(product, name, tab)
+	if not product or Flaskonomics_InList(product, tab) then return end
 	if tab == DefaultTab() then tab = nil end
-	tinsert(CraftCostSettings.list, { product = product, name = name, tab = tab })
+	tinsert(FlaskonomicsSettings.list, { product = product, name = name, tab = tab })
 	ApplyList()
 end
 
 -- Presets: the Consumes tab shows one of several lists: the starting one
--- (CraftCost_DefaultListTitle, e.g. Resto Druid) or a class preset. A preset's entries are saved with tab "consumes:<preset key>".
-function CraftCost_ListKey(tabKey)
-	local set = CraftCostSettings and CraftCostSettings.consumeSet
+-- (Flaskonomics_DefaultListTitle, e.g. Resto Druid) or a class preset. A preset's entries are saved with tab "consumes:<preset key>".
+function Flaskonomics_ListKey(tabKey)
+	local set = FlaskonomicsSettings and FlaskonomicsSettings.consumeSet
 	if tabKey == DefaultTab() and set then return DefaultTab() .. ":" .. set end
 	return tabKey
 end
 
 local function PresetByKey(key)
-	for _, p in ipairs(CraftCost_Presets or {}) do
+	for _, p in ipairs(Flaskonomics_Presets or {}) do
 		if p.key == key then return p end
 	end
 end
 
 local function SeedPreset(key)
-	local list, listKey = CraftCostSettings.list, DefaultTab() .. ":" .. key
+	local list, listKey = FlaskonomicsSettings.list, DefaultTab() .. ":" .. key
 	for _, item in ipairs(PresetByKey(key).items) do
 		tinsert(list, { product = item.product, name = item.name, tab = listKey, alt = item.alt })
 	end
 	-- An empty preset (items not filled in yet) seeds again next time.
-	CraftCostSettings.seeded = CraftCostSettings.seeded or {}
-	CraftCostSettings.seeded[key] = #PresetByKey(key).items > 0 or nil
+	FlaskonomicsSettings.seeded = FlaskonomicsSettings.seeded or {}
+	FlaskonomicsSettings.seeded[key] = #PresetByKey(key).items > 0 or nil
 end
 
 -- key nil = the starting list.
-function CraftCost_SelectPreset(key)
+function Flaskonomics_SelectPreset(key)
 	if key and not PresetByKey(key) then return end
-	CraftCostSettings.seeded = CraftCostSettings.seeded or {}
-	if key and not CraftCostSettings.seeded[key] then SeedPreset(key) end
-	CraftCostSettings.consumeSet = key
+	FlaskonomicsSettings.seeded = FlaskonomicsSettings.seeded or {}
+	if key and not FlaskonomicsSettings.seeded[key] then SeedPreset(key) end
+	FlaskonomicsSettings.consumeSet = key
 	ApplyList()
 end
 
 -- Put the Consumes list on show back how it started.
-function CraftCost_ResetPreset()
-	local key = CraftCostSettings.consumeSet
-	local listKey = CraftCost_ListKey(DefaultTab())
-	local list = CraftCostSettings.list
+function Flaskonomics_ResetPreset()
+	local key = FlaskonomicsSettings.consumeSet
+	local listKey = Flaskonomics_ListKey(DefaultTab())
+	local list = FlaskonomicsSettings.list
 	for i = #list, 1, -1 do
 		if SameTab(list[i].tab, listKey) then table.remove(list, i) end
 	end
@@ -431,13 +432,13 @@ function CraftCost_ResetPreset()
 	ApplyList()
 end
 
-function CraftCost_PresetTitle()
-	local p = PresetByKey(CraftCostSettings and CraftCostSettings.consumeSet)
-	return p and p.title or CraftCost_DefaultListTitle or "My list"
+function Flaskonomics_PresetTitle()
+	local p = PresetByKey(FlaskonomicsSettings and FlaskonomicsSettings.consumeSet)
+	return p and p.title or Flaskonomics_DefaultListTitle or "My list"
 end
 
-function CraftCost_RemoveEntry(product, tab)
-	local list = CraftCostSettings.list
+function Flaskonomics_RemoveEntry(product, tab)
+	local list = FlaskonomicsSettings.list
 	for i, e in ipairs(list) do
 		if e.product == product and SameTab(e.tab, tab) then
 			-- If this headed an "or" group, the next item takes its place.
@@ -452,9 +453,9 @@ function CraftCost_RemoveEntry(product, tab)
 		if e.product == product then stillListed = true end
 	end
 	if not stillListed then
-		CraftCostWanted[product] = nil
-		CraftCostShopping.buy[product] = nil
-		CraftCostShopping.craft[product] = nil
+		FlaskonomicsWanted[product] = nil
+		FlaskonomicsShopping.buy[product] = nil
+		FlaskonomicsShopping.craft[product] = nil
 	end
 	ApplyList()
 end
@@ -474,7 +475,7 @@ end
 -- Item names to IDs, from the item cache, merchants, or Auctioneer's scan.
 local function ItemIDByName(name)
 	local key = name:lower()
-	if CraftCostItemIDs[key] then return CraftCostItemIDs[key] end
+	if FlaskonomicsItemIDs[key] then return FlaskonomicsItemIDs[key] end
 	local _, link = GetItemInfo(name)
 	local id = link and tonumber(link:match("item:(%d+)"))
 	if not id and ScanReady() then
@@ -486,7 +487,7 @@ local function ItemIDByName(name)
 			end
 		end
 	end
-	CraftCostItemIDs[key] = id
+	FlaskonomicsItemIDs[key] = id
 	return id
 end
 
@@ -497,11 +498,11 @@ end
 
 local lastReagentText
 
-function CraftCost_DebugLookup(name)
-	local function P(msg) DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99CraftCost|r " .. msg) end
+function Flaskonomics_DebugLookup(name)
+	local function P(msg) DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99Flaskonomics|r " .. msg) end
 	P("Auction data: " .. tostring(ServerKey()))
 	P("Last reagent line read: " .. (lastReagentText and lastReagentText:gsub("|", "||") or "none"))
-	P("Saved ID for \"" .. name .. "\": " .. tostring(CraftCostItemIDs[name:lower()]))
+	P("Saved ID for \"" .. name .. "\": " .. tostring(FlaskonomicsItemIDs[name:lower()]))
 	local _, link = GetItemInfo(name)
 	P("Item cache: " .. (link and link:gsub("|", "||") or "not cached"))
 	P("Scan loaded: " .. tostring(ScanReady()))
@@ -550,16 +551,16 @@ local function RecipeFromTooltip(tooltip)
 	return { name = product, product = ItemIDByName(product), yield = 1, reagents = reagents }
 end
 
--- /craftcost <name> for an item not in Recipes.lua: an exact name, else up
+-- /fko <name> for an item not in Recipes.lua: an exact name, else up
 -- to 5 craftable items whose names contain it.
-function CraftCost_ReportByName(filter, crafts)
-	local recipe = CraftCost_GameRecipe(ItemIDByName(filter))
+function Flaskonomics_ReportByName(filter, crafts)
+	local recipe = Flaskonomics_GameRecipe(ItemIDByName(filter))
 	if recipe then
 		Report(recipe, crafts)
 		return true
 	end
 	local matches, uncached = {}, 0
-	for item in pairs(CraftCostSettings.recipeMap or {}) do
+	for item in pairs(FlaskonomicsSettings.recipeMap or {}) do
 		local name = GetItemInfo(item)
 		if not name then
 			uncached = uncached + 1
@@ -569,14 +570,14 @@ function CraftCost_ReportByName(filter, crafts)
 	end
 	sort(matches, function(a, b) return a.name < b.name end)
 	for i = 1, min(#matches, 5) do
-		recipe = CraftCost_GameRecipe(matches[i].item)
+		recipe = Flaskonomics_GameRecipe(matches[i].item)
 		if recipe then Report(recipe, crafts) end
 	end
 	if #matches > 5 then
-		Print(format("|cff33ff99CraftCost|r ...and %d more. Be more specific, or shift-click the item.", #matches - 5))
+		Print(format("|cff33ff99Flaskonomics|r ...and %d more. Be more specific, or shift-click the item.", #matches - 5))
 	end
 	if #matches == 0 and uncached > 0 then
-		Print("|cff33ff99CraftCost|r Not found yet: the game is still loading item names. Try again in a moment, or shift-click the item.")
+		Print("|cff33ff99Flaskonomics|r Not found yet: the game is still loading item names. Try again in a moment, or shift-click the item.")
 		return true
 	end
 	return #matches > 0
@@ -593,16 +594,16 @@ local function TaughtGameRecipe(id)
 			if not item then
 				-- Not in the item cache: look among craftable items by name.
 				local key = taught:lower()
-				for craftable in pairs(CraftCostSettings.recipeMap or {}) do
+				for craftable in pairs(FlaskonomicsSettings.recipeMap or {}) do
 					local n = GetItemInfo(craftable)
 					if n and n:lower() == key then
 						item = craftable
-						CraftCostItemIDs[key] = craftable
+						FlaskonomicsItemIDs[key] = craftable
 						break
 					end
 				end
 			end
-			return CraftCost_GameRecipe(item)
+			return Flaskonomics_GameRecipe(item)
 		end
 	end
 end
@@ -617,13 +618,13 @@ local function AddTooltip(tooltip, id)
 	if cached and GetTime() - cached.time < 2 then
 		e = cached.e
 	else
-		local recipe = RecipeForItem(id) or CraftCost_GameRecipe(id) or TaughtGameRecipe(id) or RecipeFromTooltip(tooltip)
+		local recipe = RecipeForItem(id) or Flaskonomics_GameRecipe(id) or TaughtGameRecipe(id) or RecipeFromTooltip(tooltip)
 		e = recipe and Evaluate(recipe, 1) or false
 		tipCache[id] = { time = GetTime(), e = e }
 	end
 	if not e then return end
 	tooltip:AddLine(" ")
-	tooltip:AddLine("|cff33ff99CraftCost|r")
+	tooltip:AddLine("|cff33ff99Flaskonomics|r")
 	if not e.each then
 		local missing = {}
 		for _, l in ipairs(e.lines) do
@@ -761,22 +762,22 @@ end
 -- Live recipes: once we know which recipe makes an item, its reagents and
 -- yield are read from the game each time prices are worked out. Recipes.lua
 -- is only used until then. There's no item -> recipe lookup in the API, so
--- once (and on /craftcost sync) every recipe ID in the ranges crafting recipes
+-- once (and on /fko sync) every recipe ID in the ranges crafting recipes
 -- live in is checked, a little each frame, and the item each one makes is
--- remembered in CraftCostSettings.recipeMap (item ID -> recipe ID).
+-- remembered in FlaskonomicsSettings.recipeMap (item ID -> recipe ID).
 local VENDOR_ITEMS = { [3371] = true, [3372] = true, [8925] = true, [18256] = true, [14341] = true }
 local SEARCH_RANGES = { { 1, 32000 }, { 1200000, 1400000 } }
 local MAP_VERSION = 4 -- bump to rebuild everyone's map
 
 local function RecipeMap()
-	CraftCostSettings = CraftCostSettings or {}
-	CraftCostSettings.recipeMap = CraftCostSettings.recipeMap or {}
-	return CraftCostSettings.recipeMap
+	FlaskonomicsSettings = FlaskonomicsSettings or {}
+	FlaskonomicsSettings.recipeMap = FlaskonomicsSettings.recipeMap or {}
+	return FlaskonomicsSettings.recipeMap
 end
 
 -- Swap in the game's reagents, keeping vendor markings from Recipes.lua.
 -- Entries without reagents get them this way too, if the game has a recipe.
-function CraftCost_LiveRecipe(recipe)
+function Flaskonomics_LiveRecipe(recipe)
 	if not recipe.product then return recipe end
 	local recipeID = recipe.recipeID or RecipeMap()[recipe.product]
 	if not recipeID then return recipe end
@@ -799,19 +800,19 @@ function CraftCost_LiveRecipe(recipe)
 end
 
 -- A recipe for any craftable item (gear, bags, ...), read from the game.
-function CraftCost_GameRecipe(itemID)
+function Flaskonomics_GameRecipe(itemID)
 	if not itemID or not RecipeMap()[itemID] then return end
-	local recipe = CraftCost_LiveRecipe({ name = ItemName(itemID), product = itemID, reagents = {} })
+	local recipe = Flaskonomics_LiveRecipe({ name = ItemName(itemID), product = itemID, reagents = {} })
 	return recipe.fromGame and recipe or nil
 end
 
 -- Remember a recipe seen in the profession window, in case it's outside the
 -- searched ranges.
-function CraftCost_NoteRecipe(recipeID, itemID)
+function Flaskonomics_NoteRecipe(recipeID, itemID)
 	if recipeID and itemID and not RecipeMap()[itemID] then
 		RecipeMap()[itemID] = recipeID
-		CraftCostSettings.notedRecipes = CraftCostSettings.notedRecipes or {}
-		CraftCostSettings.notedRecipes[itemID] = recipeID
+		FlaskonomicsSettings.notedRecipes = FlaskonomicsSettings.notedRecipes or {}
+		FlaskonomicsSettings.notedRecipes[itemID] = recipeID
 	end
 end
 
@@ -854,32 +855,32 @@ local function SearchStep()
 	end
 
 	-- Keep recipes noted from the profession window that the search missed.
-	for item, recipeID in pairs(CraftCostSettings.notedRecipes or {}) do
+	for item, recipeID in pairs(FlaskonomicsSettings.notedRecipes or {}) do
 		if not map[item] then map[item] = recipeID end
 	end
-	CraftCostSettings.recipeMap = map
-	CraftCostSettings.mapVersion = MAP_VERSION
+	FlaskonomicsSettings.recipeMap = map
+	FlaskonomicsSettings.mapVersion = MAP_VERSION
 	local missing = {}
-	for _, recipe in ipairs(CraftCost_Recipes) do
+	for _, recipe in ipairs(Flaskonomics_Recipes) do
 		if recipe.reagents and recipe.product and not map[recipe.product] then
 			missing[#missing + 1] = recipe.name
 		end
 	end
-	print(format("|cff33ff99CraftCost|r: found %d craftable items in the game.", search.found))
+	print(format("|cff33ff99Flaskonomics|r: found %d craftable items in the game.", search.found))
 	if #missing > 0 then
-		print("|cff33ff99CraftCost|r: no recipe found for " .. table.concat(missing, ", ") .. "; using Recipes.lua.")
+		print("|cff33ff99Flaskonomics|r: no recipe found for " .. table.concat(missing, ", ") .. "; using Recipes.lua.")
 	end
 	search = nil
-	if CraftCost_RefreshWindow then CraftCost_RefreshWindow() end
+	if Flaskonomics_RefreshWindow then Flaskonomics_RefreshWindow() end
 end
 
 -- Build the item -> recipe map if it hasn't been built yet, or on force
--- (/craftcost sync).
-function CraftCost_FindRecipes(force)
+-- (/fko sync).
+function Flaskonomics_FindRecipes(force)
 	local ts = C_TradeSkillUI
 	if search or not (ts and ts.GetRecipeSchematic) then return end
-	if not force and CraftCostSettings.mapVersion == MAP_VERSION then return end
-	print("|cff33ff99CraftCost|r: reading recipes from the game, this takes a few seconds...")
+	if not force and FlaskonomicsSettings.mapVersion == MAP_VERSION then return end
+	print("|cff33ff99Flaskonomics|r: reading recipes from the game, this takes a few seconds...")
 	search = { map = {}, found = 0, range = 1 }
 	C_Timer.After(0, SearchStep)
 end
@@ -957,7 +958,7 @@ local function AttachPanel(ui)
 	end
 	local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	title:SetPoint("TOPLEFT", 10, -9)
-	title:SetText("|cff33ff99CraftCost|r")
+	title:SetText("|cff33ff99Flaskonomics|r")
 	local text = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	text:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
 	text:SetWidth(150)
@@ -969,7 +970,7 @@ local function AttachPanel(ui)
 		shown = key
 		local ok, result = pcall(function()
 			local recipe = key and API() and ui.recipe(key)
-			if recipe and ui.frame == "ProfessionsFrame" then CraftCost_NoteRecipe(key, recipe.product) end
+			if recipe and ui.frame == "ProfessionsFrame" then Flaskonomics_NoteRecipe(key, recipe.product) end
 			return recipe and ProfessionText(recipe) or "Select a recipe"
 		end)
 		text:SetText(ok and result or ("|cffff4040Error: " .. tostring(result) .. "|r"))
@@ -1006,10 +1007,10 @@ if EventRegistry and EventRegistry.RegisterCallback then
 	pcall(EventRegistry.RegisterCallback, EventRegistry, "ProfessionsRecipeListMixin.Event.OnRecipeSelected",
 		function(_, recipeInfo)
 			selectedRecipeID = type(recipeInfo) == "table" and recipeInfo.recipeID or selectedRecipeID
-		end, "CraftCost")
+		end, "Flaskonomics")
 end
 
--- /craftcost window: each recipe with its craft cost, the price to buy one,
+-- /fko window: each recipe with its craft cost, the price to buy one,
 -- and whether crafting or buying is cheaper.
 -- Columns with a stepper get -/+ buttons either side of their count.
 local COLUMNS = {
@@ -1024,8 +1025,8 @@ local COLUMNS = {
 
 -- Where each stepper's counts are kept: item ID -> count.
 local function StepperCounts(kind)
-	if kind == "wanted" then return CraftCostWanted end
-	return CraftCostShopping[kind]
+	if kind == "wanted" then return FlaskonomicsWanted end
+	return FlaskonomicsShopping[kind]
 end
 local ROW_HEIGHT = 20
 local ICON_WIDTH = 22
@@ -1068,11 +1069,11 @@ end
 -- reached its wanted amount.
 local function Groups()
 	local groupKey, satisfied, key, tab = {}, {}, nil, nil
-	for i, recipe in ipairs(CraftCost_Recipes) do
+	for i, recipe in ipairs(Flaskonomics_Recipes) do
 		if not recipe.alt or not key or recipe.tab ~= tab then key = recipe.product end
 		tab = recipe.tab
 		groupKey[i] = key
-		local wanted = CraftCostWanted[recipe.product]
+		local wanted = FlaskonomicsWanted[recipe.product]
 		if wanted and wanted >= 0 and (GetItemCount(recipe.product) or 0) >= wanted then satisfied[key] = true end
 	end
 	return groupKey, satisfied
@@ -1097,11 +1098,11 @@ end
 -- across recipes, less what's already in your bags.
 local function ShoppingList()
 	local items, mats, byID = {}, {}, {}
-	for _, recipe in ipairs(CraftCost_Recipes) do
-		local buy = CraftCostShopping.buy[recipe.product]
+	for _, recipe in ipairs(Flaskonomics_Recipes) do
+		local buy = FlaskonomicsShopping.buy[recipe.product]
 		if buy then items[#items + 1] = { id = recipe.product, count = buy } end
-		CraftCost_LiveRecipe(recipe)
-		local craft = recipe.reagents and CraftCostShopping.craft[recipe.product]
+		Flaskonomics_LiveRecipe(recipe)
+		local craft = recipe.reagents and FlaskonomicsShopping.craft[recipe.product]
 		if craft then
 			local crafts = math.ceil(craft / (recipe.yield or 1))
 			for _, r in ipairs(recipe.reagents) do
@@ -1135,7 +1136,7 @@ local function ShoppingList()
 	return itemList, itemTotal, itemEst, matList, matTotal, matEst
 end
 
--- Solid backing so windows behind don't show through. All CraftCost windows
+-- Solid backing so windows behind don't show through. All Flaskonomics windows
 -- use it, so they match.
 local function SolidBackground(f)
 	local bg = f:CreateTexture(nil, "BACKGROUND", nil, -8)
@@ -1145,7 +1146,7 @@ local function SolidBackground(f)
 end
 
 local function CreateShoppingFrame(parent)
-	local f = CreateFrame("Frame", "CraftCostShoppingList", parent, BackdropTemplateMixin and "BackdropTemplate")
+	local f = CreateFrame("Frame", "FlaskonomicsShoppingList", parent, BackdropTemplateMixin and "BackdropTemplate")
 	local width = 290
 	f:SetSize(width, 100)
 	f:SetPoint("TOPLEFT", parent, "TOPRIGHT", 4, 0)
@@ -1171,8 +1172,8 @@ local function CreateShoppingFrame(parent)
 	clear:SetPoint("TOPRIGHT", close, "TOPLEFT", -4, -6)
 	clear:SetText("Clear")
 	clear:SetScript("OnClick", function()
-		wipe(CraftCostShopping.buy)
-		wipe(CraftCostShopping.craft)
+		wipe(FlaskonomicsShopping.buy)
+		wipe(FlaskonomicsShopping.craft)
 		parent:Refresh()
 	end)
 	f.empty = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -1263,14 +1264,14 @@ local function CreateTabs(f)
 	f.tab = DefaultTab()
 	f.tabButtons = {}
 	local useTemplate = PanelTemplates_SetTab ~= nil
-	for i, def in ipairs(CraftCost_Tabs or {}) do
+	for i, def in ipairs(Flaskonomics_Tabs or {}) do
 		local b
 		if useTemplate then
-			local ok, made = pcall(CreateFrame, "Button", "CraftCostWindowTab" .. i, f, "PanelTabButtonTemplate")
+			local ok, made = pcall(CreateFrame, "Button", "FlaskonomicsWindowTab" .. i, f, "PanelTabButtonTemplate")
 			if ok then b = made else useTemplate = false end
 		end
 		if not b then
-			b = CreateFrame("Button", "CraftCostWindowTab" .. i, f, "UIPanelButtonTemplate")
+			b = CreateFrame("Button", "FlaskonomicsWindowTab" .. i, f, "UIPanelButtonTemplate")
 			b:SetSize(110, 22)
 		end
 		b:SetID(i)
@@ -1289,7 +1290,7 @@ local function CreateTabs(f)
 		f.tabButtons[i] = b
 	end
 	function f:UpdateTabs()
-		for i, def in ipairs(CraftCost_Tabs or {}) do
+		for i, def in ipairs(Flaskonomics_Tabs or {}) do
 			local b = self.tabButtons[i]
 			if useTemplate then
 				if def.key == self.tab then PanelTemplates_SelectTab(b) else PanelTemplates_DeselectTab(b) end
@@ -1305,7 +1306,7 @@ end
 local REMOVE_WIDTH = 18
 
 local function CreateWindow()
-	local f = CreateFrame("Frame", "CraftCostWindow", UIParent, BackdropTemplateMixin and "BackdropTemplate")
+	local f = CreateFrame("Frame", "FlaskonomicsWindow", UIParent, BackdropTemplateMixin and "BackdropTemplate")
 	local width = 30 + REMOVE_WIDTH + ICON_WIDTH
 	for _, col in ipairs(COLUMNS) do width = width + col.width end
 	f:SetSize(width, 100)
@@ -1326,13 +1327,13 @@ local function CreateWindow()
 			insets = { left = 4, right = 4, top = 4, bottom = 4 },
 		})
 	end
-	tinsert(UISpecialFrames, "CraftCostWindow") -- close with Escape
+	tinsert(UISpecialFrames, "FlaskonomicsWindow") -- close with Escape
 	SolidBackground(f)
 	CreateTabs(f)
 
 	local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 	title:SetPoint("TOPLEFT", 14, -12)
-	title:SetText("|cff33ff99CraftCost|r")
+	title:SetText("|cff33ff99Flaskonomics|r")
 	local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", -2, -2)
 	-- Hide directly: the template's default goes through HideUIPanel, which
@@ -1378,8 +1379,8 @@ local function CreateWindow()
 	SolidBackground(menu)
 	menu:EnableMouse(true)
 	menu:Hide()
-	local options = { { title = CraftCost_DefaultListTitle or "My list" } }
-	for _, p in ipairs(CraftCost_Presets or {}) do options[#options + 1] = { key = p.key, title = p.title } end
+	local options = { { title = Flaskonomics_DefaultListTitle or "My list" } }
+	for _, p in ipairs(Flaskonomics_Presets or {}) do options[#options + 1] = { key = p.key, title = p.title } end
 	options[#options + 1] = { reset = true, title = "|cffff8080Reset this list|r" }
 	for i, opt in ipairs(options) do
 		local b = CreateFrame("Button", nil, menu)
@@ -1392,9 +1393,9 @@ local function CreateWindow()
 		b:SetScript("OnClick", function()
 			menu:Hide()
 			if opt.reset then
-				CraftCost_ResetPreset()
+				Flaskonomics_ResetPreset()
 			else
-				CraftCost_SelectPreset(opt.key)
+				Flaskonomics_SelectPreset(opt.key)
 			end
 			f:UpdateListButton()
 		end)
@@ -1405,8 +1406,8 @@ local function CreateWindow()
 	function f:UpdateListButton()
 		listButton:SetShown(self.tab == DefaultTab() and #options > 2)
 		if not listButton:IsShown() then menu:Hide() end
-		listButton:SetText("List: " .. CraftCost_PresetTitle())
-		local current = CraftCostSettings.consumeSet
+		listButton:SetText("List: " .. Flaskonomics_PresetTitle())
+		local current = FlaskonomicsSettings.consumeSet
 		for _, opt in ipairs(options) do
 			if opt.reset then
 				opt.button.text:SetText(opt.title)
@@ -1419,7 +1420,7 @@ local function CreateWindow()
 	searchButton:SetSize(70, 20)
 	searchButton:SetPoint("RIGHT", list, "LEFT", -4, 0)
 	searchButton:SetText("Search")
-	searchButton:SetScript("OnClick", function() CraftCost_OpenSearch() end)
+	searchButton:SetScript("OnClick", function() Flaskonomics_OpenSearch() end)
 	f.RefreshShopping = function() if shopping and shopping:IsShown() then shopping:Refresh() end end
 
 	local x = 14 + REMOVE_WIDTH + ICON_WIDTH
@@ -1490,7 +1491,7 @@ local function CreateWindow()
 			if not recipe then return end
 			if IsShiftKeyDown() or row.confirming == recipe then
 				row.confirming = nil
-				CraftCost_RemoveEntry(recipe.product, recipe.tab)
+				Flaskonomics_RemoveEntry(recipe.product, recipe.tab)
 				return
 			end
 			row.confirming = recipe
@@ -1553,8 +1554,8 @@ local function CreateWindow()
 		local groupKey, satisfied = Groups()
 		wipe(self.shownItems)
 		local n = 0
-		for i, recipe in ipairs(CraftCost_Recipes) do
-			if (recipe.tab or DefaultTab()) == CraftCost_ListKey(self.tab) then
+		for i, recipe in ipairs(Flaskonomics_Recipes) do
+			if (recipe.tab or DefaultTab()) == Flaskonomics_ListKey(self.tab) then
 				n = n + 1
 				local row = self:Row(n)
 				local e = Evaluate(recipe, 1)
@@ -1571,7 +1572,7 @@ local function CreateWindow()
 				-- The game's name once it's loaded (lists may have placeholder names).
 				local name = GetItemInfo(recipe.product) or recipe.name
 				cells[1]:SetText(recipe.alt and ("|cff808080or|r " .. name) or name)
-				local wanted = CraftCostWanted[recipe.product]
+				local wanted = FlaskonomicsWanted[recipe.product]
 				local skipped = wanted == -1
 				row:SetAlpha((skipped or satisfied[groupKey[i]]) and 0.4 or 1)
 				if skipped then
@@ -1596,9 +1597,9 @@ local function CreateWindow()
 				else
 					cells[5]:SetText("|cff808080Missing prices|r")
 				end
-				local buyCount = CraftCostShopping.buy[recipe.product]
+				local buyCount = FlaskonomicsShopping.buy[recipe.product]
 				cells[6]:SetText(buyCount and tostring(buyCount) or "|cff8080800|r")
-				local craftCount = CraftCostShopping.craft[recipe.product]
+				local craftCount = FlaskonomicsShopping.craft[recipe.product]
 				cells[7]:SetText(craftCount and tostring(craftCount) or "|cff8080800|r")
 				row:Show()
 			end
@@ -1634,7 +1635,7 @@ local function CreateWindow()
 end
 
 -- Search window: find any craftable item by name and see its craft cost,
--- sale price and profit. /craftcost search [text], or Search on the window.
+-- sale price and profit. /fko search [text], or Search on the window.
 local SEARCH_COLUMNS = {
 	{ title = "Item",   width = 220, justify = "LEFT",  sort = "name" },
 	{ title = "Cost",   width = 80,  justify = "RIGHT", sort = "cost" },
@@ -1647,7 +1648,7 @@ local MAX_SORTED = 150 -- sorting by price evaluates every match; cap it
 local searchFrame
 
 local function ListedRecipe(id)
-	for _, r in ipairs(CraftCost_Recipes) do
+	for _, r in ipairs(Flaskonomics_Recipes) do
 		if r.product == id and r.reagents then return r end
 	end
 end
@@ -1661,15 +1662,15 @@ end
 
 -- The tab open in the main window: where + in search adds to.
 local function CurrentTab()
-	return CraftCost_ListKey(window and window.tab or DefaultTab())
+	return Flaskonomics_ListKey(window and window.tab or DefaultTab())
 end
 
 local function TabTitle(key)
 	local tab, preset = key:match("^(.-):(.+)$")
 	tab = tab or key
-	for _, t in ipairs(CraftCost_Tabs or {}) do
+	for _, t in ipairs(Flaskonomics_Tabs or {}) do
 		if t.key == tab then
-			if tab == DefaultTab() then return t.title .. " (" .. CraftCost_PresetTitle() .. ")" end
+			if tab == DefaultTab() then return t.title .. " (" .. Flaskonomics_PresetTitle() .. ")" end
 			return t.title
 		end
 	end
@@ -1677,7 +1678,7 @@ local function TabTitle(key)
 end
 
 local function CreateSearchFrame()
-	local f = CreateFrame("Frame", "CraftCostSearch", UIParent, BackdropTemplateMixin and "BackdropTemplate")
+	local f = CreateFrame("Frame", "FlaskonomicsSearch", UIParent, BackdropTemplateMixin and "BackdropTemplate")
 	local width = 30 + ICON_WIDTH
 	for _, col in ipairs(SEARCH_COLUMNS) do width = width + col.width end
 	f:SetSize(width, 96 + SEARCH_ROWS * ROW_HEIGHT)
@@ -1698,12 +1699,12 @@ local function CreateSearchFrame()
 			insets = { left = 4, right = 4, top = 4, bottom = 4 },
 		})
 	end
-	tinsert(UISpecialFrames, "CraftCostSearch")
+	tinsert(UISpecialFrames, "FlaskonomicsSearch")
 	SolidBackground(f)
 
 	local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 	title:SetPoint("TOPLEFT", 14, -12)
-	title:SetText("|cff33ff99CraftCost search|r")
+	title:SetText("|cff33ff99Flaskonomics search|r")
 	local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
 	close:SetPoint("TOPRIGHT", -2, -2)
 	-- Hide directly: the template's default goes through HideUIPanel, which
@@ -1787,7 +1788,7 @@ local function CreateSearchFrame()
 		add:SetText("+")
 		add:SetScript("OnClick", function()
 			if not row.itemID then return end
-			CraftCost_AddEntry(row.itemID, GetItemInfo(row.itemID), CurrentTab())
+			Flaskonomics_AddEntry(row.itemID, GetItemInfo(row.itemID), CurrentTab())
 			f:Show_()
 		end)
 		add:SetScript("OnEnter", function(self)
@@ -1821,7 +1822,7 @@ local function CreateSearchFrame()
 	local askedAt = {}
 	local function Eval(m)
 		if evals[m.id] == nil then
-			local recipe = ListedRecipe(m.id) or CraftCost_GameRecipe(m.id)
+			local recipe = ListedRecipe(m.id) or Flaskonomics_GameRecipe(m.id)
 			local e = recipe and Evaluate(recipe, 1)
 			evals[m.id] = e and { recipe = recipe, e = e } or false
 		end
@@ -1844,7 +1845,7 @@ local function CreateSearchFrame()
 				row.itemID, row.recipe, row.evaluation = m.id, v and v.recipe, v and v.e
 				row.icon.texture:SetTexture(GetItemIcon(m.id))
 				row.cells[1]:SetText(QualityName(m.id))
-				row.add:SetEnabled(not CraftCost_InList(m.id, CurrentTab()))
+				row.add:SetEnabled(not Flaskonomics_InList(m.id, CurrentTab()))
 				local e = v and v.e
 				if e then
 					local star = "|cffffff00*|r"
@@ -1897,12 +1898,12 @@ local function CreateSearchFrame()
 					askedAt[id] = askedAt[id] or GetTime()
 					if GetTime() - askedAt[id] < 10 then loading = loading + 1 end
 				elseif name:lower():find(query, 1, true)
-					and (ListedRecipe(id) or CraftCost_GameRecipe(id)) then
+					and (ListedRecipe(id) or Flaskonomics_GameRecipe(id)) then
 					matches[#matches + 1] = { id = id, name = name }
 				end
 			end
-			for id in pairs(CraftCostSettings.recipeMap or {}) do Consider(id) end
-			for _, r in ipairs(CraftCost_Recipes) do
+			for id in pairs(FlaskonomicsSettings.recipeMap or {}) do Consider(id) end
+			for _, r in ipairs(Flaskonomics_Recipes) do
 				if r.reagents and r.product then Consider(r.product) end
 			end
 		end
@@ -1960,7 +1961,7 @@ local function CreateSearchFrame()
 	return f
 end
 
-function CraftCost_OpenSearch(text)
+function Flaskonomics_OpenSearch(text)
 	local first = not searchFrame
 	searchFrame = searchFrame or CreateSearchFrame()
 	-- First time, open it just above the main window if that's showing,
@@ -1978,19 +1979,19 @@ function CraftCost_OpenSearch(text)
 	searchFrame:Search()
 end
 
-function CraftCost_RefreshWindow()
+function Flaskonomics_RefreshWindow()
 	if window and window:IsShown() then window:Refresh() end
 end
 
-function CraftCost_ToggleWindow()
+function Flaskonomics_ToggleWindow()
 	window = window or CreateWindow()
 	window:SetShown(not window:IsShown())
 end
 
--- /craftcost ui: report what the profession window is made of, to find the
+-- /fko ui: report what the profession window is made of, to find the
 -- frame and functions to hook on clients with a custom profession UI.
-function CraftCost_DebugUI()
-	local function P(msg) DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99CraftCost|r " .. msg) end
+function Flaskonomics_DebugUI()
+	local function P(msg) DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99Flaskonomics|r " .. msg) end
 	local function Try(label, fn, ...)
 		if type(fn) ~= "function" then return P(label .. ": missing") end
 		local ok, a, b, c = pcall(fn, ...)
@@ -2054,10 +2055,10 @@ end
 
 -- Record vendor prices per item whenever a merchant window is open.
 -- Merchants quote a price per stack (e.g. 40s for 5), so divide it out.
-CraftCostVendorPrices = CraftCostVendorPrices or {}
-CraftCostItemIDs = CraftCostItemIDs or {}
-CraftCostWanted = CraftCostWanted or {}
-CraftCostShopping = CraftCostShopping or { buy = {}, craft = {} }
+FlaskonomicsVendorPrices = FlaskonomicsVendorPrices or {}
+FlaskonomicsItemIDs = FlaskonomicsItemIDs or {}
+FlaskonomicsWanted = FlaskonomicsWanted or {}
+FlaskonomicsShopping = FlaskonomicsShopping or { buy = {}, craft = {} }
 
 local function RecordMerchant()
 	for i = 1, GetMerchantNumItems() do
@@ -2073,23 +2074,23 @@ local function RecordMerchant()
 			_, _, price, quantity, _, _, _, extendedCost = GetMerchantItemInfo(i)
 		end
 		if id and price and price > 0 and not extendedCost then
-			CraftCostVendorPrices[id] = price / max(quantity or 1, 1)
+			FlaskonomicsVendorPrices[id] = price / max(quantity or 1, 1)
 			local name = GetItemInfo(id)
-			if name then CraftCostItemIDs[name:lower()] = id end
+			if name then FlaskonomicsItemIDs[name:lower()] = id end
 		end
 	end
 end
 
 -- Minimap button: click to toggle the window, drag to move it round the edge.
 local function UpdateMinimapButton(button)
-	local angle = math.rad(CraftCostSettings.minimapAngle or 225)
+	local angle = math.rad(FlaskonomicsSettings.minimapAngle or 225)
 	local radius = Minimap:GetWidth() / 2 + 5
 	button:ClearAllPoints()
 	button:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
 end
 
 local function CreateMinimapButton()
-	local b = CreateFrame("Button", "CraftCostMinimapButton", Minimap)
+	local b = CreateFrame("Button", "FlaskonomicsMinimapButton", Minimap)
 	b:SetSize(31, 31)
 	b:SetFrameStrata("MEDIUM")
 	b:SetFrameLevel(8)
@@ -2109,10 +2110,10 @@ local function CreateMinimapButton()
 	border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
 	border:SetPoint("TOPLEFT")
 
-	b:SetScript("OnClick", function() CraftCost_ToggleWindow() end)
+	b:SetScript("OnClick", function() Flaskonomics_ToggleWindow() end)
 	b:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-		GameTooltip:AddLine("|cff33ff99CraftCost|r")
+		GameTooltip:AddLine("|cff33ff99Flaskonomics|r")
 		GameTooltip:AddLine("Click to open your consumables.", 1, 1, 1)
 		GameTooltip:AddLine("Drag to move.", 0.7, 0.7, 0.7)
 		GameTooltip:Show()
@@ -2123,7 +2124,7 @@ local function CreateMinimapButton()
 			local mx, my = Minimap:GetCenter()
 			local scale = Minimap:GetEffectiveScale()
 			local px, py = GetCursorPosition()
-			CraftCostSettings.minimapAngle = math.deg(math.atan2(py / scale - my, px / scale - mx))
+			FlaskonomicsSettings.minimapAngle = math.deg(math.atan2(py / scale - my, px / scale - mx))
 			UpdateMinimapButton(self)
 		end)
 	end)
@@ -2137,17 +2138,17 @@ events:RegisterEvent("MERCHANT_SHOW")
 events:RegisterEvent("MERCHANT_UPDATE")
 events:SetScript("OnEvent", function(self, event, name)
 	if event == "ADDON_LOADED" then
-		if name == "CraftCost" then
-			CraftCostVendorPrices = CraftCostVendorPrices or {}
-			CraftCostItemIDs = CraftCostItemIDs or {}
-			CraftCostWanted = CraftCostWanted or {}
-			CraftCostShopping = CraftCostShopping or {}
-			CraftCostShopping.buy = CraftCostShopping.buy or {}
-			CraftCostShopping.craft = CraftCostShopping.craft or {}
-			CraftCostSettings = CraftCostSettings or {}
-			CraftCost_LoadList()
+		if name == "Flaskonomics" then
+			FlaskonomicsVendorPrices = FlaskonomicsVendorPrices or {}
+			FlaskonomicsItemIDs = FlaskonomicsItemIDs or {}
+			FlaskonomicsWanted = FlaskonomicsWanted or {}
+			FlaskonomicsShopping = FlaskonomicsShopping or {}
+			FlaskonomicsShopping.buy = FlaskonomicsShopping.buy or {}
+			FlaskonomicsShopping.craft = FlaskonomicsShopping.craft or {}
+			FlaskonomicsSettings = FlaskonomicsSettings or {}
+			Flaskonomics_LoadList()
 			CreateMinimapButton()
-			C_Timer.After(5, function() CraftCost_FindRecipes(false) end)
+			C_Timer.After(5, function() Flaskonomics_FindRecipes(false) end)
 		end
 	else
 		RecordMerchant()

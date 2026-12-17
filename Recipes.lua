@@ -1,8 +1,8 @@
--- Your consumables, in the order the /craftcost window lists them. Recipes are
+-- Your consumables, in the order the /fko window lists them. Recipes are
 -- Forever's, from in-game tooltips or the Warcraft Wiki.
 --
 -- This is the starting list: after the first load, the lists are saved and
--- edited in game (X on the window, + in search; /craftcost reset goes back
+-- edited in game (X on the window, + in search; /fko reset goes back
 -- to this file).
 --
 -- Reagents are read from the game when it has the recipe, so an entry only
@@ -15,12 +15,12 @@
 -- copper, per item) if set, e.g. { id = 8925, count = 1, vendor = true,
 -- price = 2000 }, else a guess of 4x the vendor sell price.
 --
--- group is optional: /craftcost <group> lists every recipe in it.
+-- group is optional: /fko <group> lists every recipe in it.
 --
--- tab picks which tab of the /craftcost window an entry is on (see
--- CraftCost_Tabs at the bottom). Entries without one are on the first tab.
+-- tab picks which tab of the /fko window an entry is on (see
+-- Flaskonomics_Tabs at the bottom). Entries without one are on the first tab.
 
-CraftCost_Recipes = {
+Flaskonomics_Recipes = {
 	{
 		name = "Major Mana Potion",
 		product = 13444,
@@ -144,8 +144,8 @@ CraftCost_Recipes = {
 	{ name = "Dawn Armor",              tab = "lw", product = 252483 },
 }
 
--- Tabs of the /craftcost window, in order. The first is open by default.
-CraftCost_Tabs = {
+-- Tabs of the /fko window, in order. The first is open by default.
+Flaskonomics_Tabs = {
 	{ key = "consumes", title = "Consumes" },
 	{ key = "lw",       title = "Leatherworking" },
 }
@@ -155,8 +155,8 @@ CraftCost_Tabs = {
 -- list in the menu puts it back. Reagents come from the game, so an item only
 -- needs product (item ID) and name. alt = true shows an item as an
 -- alternative to the one above it ("or ...").
--- Name of the starting Consumes list (the CraftCost_Recipes entries above).
-CraftCost_DefaultListTitle = "Resto Druid"
+-- Name of the starting Consumes list (the Flaskonomics_Recipes entries above).
+Flaskonomics_DefaultListTitle = "Resto Druid"
 
 -- Combat and Subtlety rogues use the same consumables.
 local ROGUE = {
@@ -201,7 +201,7 @@ local ROGUE = {
 	{ product = 7676,   name = "Thistle Tea" },
 	}
 
-CraftCost_Presets = {
+Flaskonomics_Presets = {
 	{
 	key = "mmhunter", title = "Marksman Hunter",
 	items = {

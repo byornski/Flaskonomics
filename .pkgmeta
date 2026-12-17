@@ -1,4 +1,4 @@
-package-as: CraftCost
+package-as: Flaskonomics
 
 ignore:
   - README.md

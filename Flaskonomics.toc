@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: Flaskonomics
+## Notes: Works out crafting cost and profit from Auctioneer scan data. /fko
+## Author: byornski
+## Version: @project-version@
+## AllowLoadGameType: forever
+## Dependencies: Auc-Advanced
+## SavedVariables: FlaskonomicsVendorPrices, FlaskonomicsItemIDs, FlaskonomicsSettings
+## SavedVariablesPerCharacter: FlaskonomicsWanted, FlaskonomicsShopping
+
+Recipes.lua
+Flaskonomics.lua

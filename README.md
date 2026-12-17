@@ -1,13 +1,13 @@
-<img src="media/logo.png" alt="CraftCost logo" width="128" align="right">
+<img src="media/logo.png" alt="Flaskonomics logo" width="128" align="right">
 
-# CraftCost
+# Flaskonomics
 
 A World of Warcraft: Forever addon that tells you whether to craft or buy your
 consumables, using [Auctioneer](https://auctioneeraddon.com/) scan data.
 
 ## Features
 
-- **Craft or buy window** (`/craftcost` or the minimap button): your consumables
+- **Craft or buy window** (`/flaskonomics`, `/fko` or the minimap button): your consumables
   with craft cost, cheapest buyout and a verdict ("Craft saves 10.47g").
   - **Have / wanted**: how many you carry against a target, with -/+ buttons.
     Rows grey out once you have enough; set wanted to -1 to skip an item.
@@ -29,11 +29,11 @@ consumables, using [Auctioneer](https://auctioneeraddon.com/) scan data.
 
 | Command | |
 | --- | --- |
-| `/craftcost` | Open the window |
-| `/craftcost search [text]` | Open search |
-| `/craftcost [item link or name]` | Reagent breakdown, cost and profit in chat |
-| `/craftcost sync` | Re-read all recipes from the game |
-| `/craftcost reset` | Reset lists to the defaults |
+| `/fko` | Open the window (also `/flaskonomics`) |
+| `/fko search [text]` | Open search |
+| `/fko [item link or name]` | Reagent breakdown, cost and profit in chat |
+| `/fko sync` | Re-read all recipes from the game |
+| `/fko reset` | Reset lists to the defaults |
 
 Prices marked `*` are estimates from Auctioneer's market value, when nothing is
 currently listed.
