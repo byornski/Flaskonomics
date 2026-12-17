@@ -5,6 +5,7 @@
 ## Version: @project-version@
 ## AllowLoadGameType: forever
 ## Dependencies: Auc-Advanced
+## X-Curse-Project-ID: 1882370
 ## SavedVariables: FlaskonomicsVendorPrices, FlaskonomicsItemIDs, FlaskonomicsSettings
 ## SavedVariablesPerCharacter: FlaskonomicsWanted, FlaskonomicsShopping
 
