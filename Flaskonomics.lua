@@ -1,6 +1,6 @@
--- Flaskonomics: prices recipes from Auctioneer's last scan.
--- Reagents are costed by buying the cheapest listings first; anything the
--- scan can't cover falls back to Auctioneer's market value.
+-- Flaskonomics: prices recipes from your last auction house scan, read from
+-- Auctioneer or Auctionator. Reagents are costed by buying the cheapest
+-- listings first; anything the scan can't cover falls back to a market value.
 
 local AH_CUT = 0.05
 
@@ -24,29 +24,6 @@ end
 local GetItemCount = (C_Item and C_Item.GetItemCount) or GetItemCount
 local GetItemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
 
-local function API()
-	return AucAdvanced and AucAdvanced.API
-end
-
--- Use the same auction data Auctioneer's own tooltip shows. In a neutral
--- zone the current key can point at an empty neutral scan, while the display
--- key follows Auctioneer's "always show home faction" setting.
-local function ServerKey()
-	local res = AucAdvanced and AucAdvanced.Resources
-	return res and res.ServerKeyDisplay
-end
-
--- Querying Auctioneer's scan makes it load and unpack the whole scan if it
--- hasn't yet, which can take long enough for the game to abort it ("script
--- ran too long") and leave the scan half loaded. So only query once
--- Auctioneer has loaded it itself (it does when you open the auction house).
-local function ScanReady()
-	if not (C_AddOns and C_AddOns.IsAddOnLoaded("Auc-ScanData")) then return false end
-	local util = AucAdvanced.Modules and AucAdvanced.Modules.Util
-	local scan = util and util.ScanData
-	return scan and scan.GetAddOnInfo and scan.GetAddOnInfo() and true or false
-end
-
 local function ItemName(id)
 	local name = GetItemInfo(id)
 	return name or ("item " .. id)
@@ -67,21 +44,50 @@ local function Coins(copper)
 	return format("%s%.2f%s", sign, copper / 10000, GOLD_ICON)
 end
 
-local function MarketValue(id)
-	local api = API()
+-- Price sources. Each gives Listings(id): current auctions as
+-- { unit, count }, cheapest first; MarketValue(id): a price to fall back on;
+-- and optionally FindItemID(name).
+
+-- Auctioneer: every listing from the last scan, so bulk buys are costed
+-- listing by listing.
+local Auctioneer = { key = "auctioneer", title = "Auctioneer" }
+
+function Auctioneer.Available()
+	return AucAdvanced and AucAdvanced.API and true or false
+end
+
+-- Use the same auction data Auctioneer's own tooltip shows. In a neutral
+-- zone the current key can point at an empty neutral scan, while the display
+-- key follows Auctioneer's "always show home faction" setting.
+local function ServerKey()
+	local res = AucAdvanced and AucAdvanced.Resources
+	return res and res.ServerKeyDisplay
+end
+
+-- Querying Auctioneer's scan makes it load and unpack the whole scan if it
+-- hasn't yet, which can take long enough for the game to abort it ("script
+-- ran too long") and leave the scan half loaded. So only query once
+-- Auctioneer has loaded it itself (it does when you open the auction house).
+local function ScanReady()
+	if not Auctioneer.Available() then return false end
+	if not (C_AddOns and C_AddOns.IsAddOnLoaded("Auc-ScanData")) then return false end
+	local util = AucAdvanced.Modules and AucAdvanced.Modules.Util
+	local scan = util and util.ScanData
+	return scan and scan.GetAddOnInfo and scan.GetAddOnInfo() and true or false
+end
+
+function Auctioneer.MarketValue(id)
 	-- Pass Auctioneer the link: given a bare ID it looks the item up itself
 	-- and gives up if the game doesn't answer.
 	local _, link = GetItemInfo(id)
-	return api and api.GetMarketValue(link or id, ServerKey())
+	return AucAdvanced.API.GetMarketValue(link or id, ServerKey())
 end
 
--- Current auctions for an item as { unit, count }, cheapest first.
-local function Listings(id)
-	local api = API()
+function Auctioneer.Listings(id)
 	local out = {}
-	if not api or not ScanReady() then return out end
+	if not ScanReady() then return out end
 	local Const = AucAdvanced.Const
-	local results = api.QueryImage({ itemId = id }, ServerKey())
+	local results = AucAdvanced.API.QueryImage({ itemId = id }, ServerKey())
 	for _, auc in ipairs(results or {}) do
 		local buyout, count = auc[Const.BUYOUT], auc[Const.COUNT] or 1
 		if buyout and buyout > 0 and count > 0 then
@@ -90,6 +96,78 @@ local function Listings(id)
 	end
 	sort(out, function(a, b) return a.unit < b.unit end)
 	return out
+end
+
+function Auctioneer.FindItemID(name)
+	if not ScanReady() then return end
+	local Const, key = AucAdvanced.Const, name:lower()
+	for _, auc in ipairs(AucAdvanced.API.QueryImage({ name = name }, ServerKey()) or {}) do
+		if auc[Const.NAME] and auc[Const.NAME]:lower() == key then return auc[Const.ITEMID] end
+	end
+end
+
+-- Auctionator: only the lowest buyout per item, so a bulk buy is costed at
+-- that price throughout. A price not seen in today's scans is treated as an
+-- estimate.
+local Auctionator_ = { key = "auctionator", title = "Auctionator" }
+local CALLER = "Flaskonomics"
+
+local function AuctionatorAPI()
+	return Auctionator and Auctionator.API and Auctionator.API.v1
+end
+
+function Auctionator_.Available()
+	return AuctionatorAPI() and AuctionatorAPI().GetAuctionPriceByItemID and true or false
+end
+
+local function AuctionatorPrice(id)
+	local api = AuctionatorAPI()
+	local ok, price = pcall(api.GetAuctionPriceByItemID, CALLER, id)
+	if not ok or not price or price <= 0 then return end
+	local age
+	if api.GetAuctionAgeByItemID then
+		local okAge, days = pcall(api.GetAuctionAgeByItemID, CALLER, id)
+		if okAge then age = days end
+	end
+	return price, age
+end
+
+function Auctionator_.Listings(id)
+	local price, age = AuctionatorPrice(id)
+	-- Seen today (age 0): a current listing. Unknown age counts as current.
+	if price and (not age or age == 0) then
+		return { { unit = price, count = math.huge } }
+	end
+	return {}
+end
+
+function Auctionator_.MarketValue(id)
+	return (AuctionatorPrice(id))
+end
+
+local SOURCES = { Auctioneer, Auctionator_ }
+
+-- The source in use: the one chosen with /fko source if it's installed,
+-- else the first installed one.
+local function Source()
+	local chosen = FlaskonomicsSettings and FlaskonomicsSettings.priceSource
+	for _, src in ipairs(SOURCES) do
+		if src.key == chosen and src.Available() then return src end
+	end
+	for _, src in ipairs(SOURCES) do
+		if src.Available() then return src end
+	end
+end
+
+local function MarketValue(id)
+	local src = Source()
+	return src and src.MarketValue(id)
+end
+
+-- Current auctions for an item as { unit, count }, cheapest first.
+local function Listings(id)
+	local src = Source()
+	return src and src.Listings(id) or {}
 end
 
 -- Cost of buying qty of an item. Second return is true if any of it had to
@@ -180,7 +258,7 @@ local function Report(recipe, crafts)
 		end
 	end
 	if not e.each then
-		Print("   Can't price this recipe. Run an Auctioneer scan first.")
+		Print("   Can't price this recipe. Run an auction house scan first.")
 		return
 	end
 	Print(format("   Cost: %s each%s", Coins(e.each), e.estimated and " |cffffff00(includes estimates)|r" or ""))
@@ -216,12 +294,36 @@ local function Summary(recipe, crafts)
 	Print(line)
 end
 
+-- /fko source [auctioneer|auctionator]: show or choose the price source.
+function Flaskonomics_SetSource(key)
+	local installed = {}
+	for _, src in ipairs(SOURCES) do
+		if src.Available() then installed[#installed + 1] = src.title end
+		if key ~= "" and src.key == key then
+			if not src.Available() then
+				Print(format("|cff33ff99Flaskonomics|r %s isn't loaded.", src.title))
+				return
+			end
+			FlaskonomicsSettings.priceSource = key
+			if Flaskonomics_RefreshWindow then Flaskonomics_RefreshWindow() end
+		end
+	end
+	local src = Source()
+	Print(format("|cff33ff99Flaskonomics|r Prices from: %s. Installed: %s. Change with /fko source auctioneer or /fko source auctionator.",
+		src and src.title or "none", #installed > 0 and table.concat(installed, ", ") or "neither"))
+end
+
 SLASH_FLASKONOMICS1 = "/flaskonomics"
 SLASH_FLASKONOMICS2 = "/fko"
 SLASH_FLASKONOMICS3 = "/craftcost" -- the old name
 SlashCmdList.FLASKONOMICS = function(msg)
-	if not API() then
-		Print("|cff33ff99Flaskonomics|r Auctioneer isn't loaded.")
+	local source = msg:match("^%s*source%s*(%a*)%s*$")
+	if source then
+		Flaskonomics_SetSource(source:lower())
+		return
+	end
+	if not Source() then
+		Print("|cff33ff99Flaskonomics|r Needs Auctioneer or Auctionator for prices; neither is loaded.")
 		return
 	end
 	if msg:match("^%s*$") then
@@ -478,15 +580,8 @@ local function ItemIDByName(name)
 	if FlaskonomicsItemIDs[key] then return FlaskonomicsItemIDs[key] end
 	local _, link = GetItemInfo(name)
 	local id = link and tonumber(link:match("item:(%d+)"))
-	if not id and ScanReady() then
-		local Const = AucAdvanced.Const
-		for _, auc in ipairs(API().QueryImage({ name = name }, ServerKey()) or {}) do
-			if auc[Const.NAME] and auc[Const.NAME]:lower() == key then
-				id = auc[Const.ITEMID]
-				break
-			end
-		end
-	end
+	local src = Source()
+	if not id and src and src.FindItemID then id = src.FindItemID(name) end
 	FlaskonomicsItemIDs[key] = id
 	return id
 end
@@ -500,17 +595,20 @@ local lastReagentText
 
 function Flaskonomics_DebugLookup(name)
 	local function P(msg) DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99Flaskonomics|r " .. msg) end
-	P("Auction data: " .. tostring(ServerKey()))
+	local src = Source()
+	P("Price source: " .. (src and src.title or "none") .. (src == Auctioneer and (", data " .. tostring(ServerKey())) or ""))
 	P("Last reagent line read: " .. (lastReagentText and lastReagentText:gsub("|", "||") or "none"))
 	P("Saved ID for \"" .. name .. "\": " .. tostring(FlaskonomicsItemIDs[name:lower()]))
 	local _, link = GetItemInfo(name)
 	P("Item cache: " .. (link and link:gsub("|", "||") or "not cached"))
-	P("Scan loaded: " .. tostring(ScanReady()))
-	local results = ScanReady() and API().QueryImage({ name = name }, ServerKey()) or {}
-	local Const = AucAdvanced.Const
-	P("Scan name matches: " .. #results)
-	for i = 1, min(#results, 3) do
-		P(format("   %s = item %s", tostring(results[i][Const.NAME]), tostring(results[i][Const.ITEMID])))
+	if src == Auctioneer then
+		P("Scan loaded: " .. tostring(ScanReady()))
+		local results = ScanReady() and AucAdvanced.API.QueryImage({ name = name }, ServerKey()) or {}
+		local Const = AucAdvanced.Const
+		P("Scan name matches: " .. #results)
+		for i = 1, min(#results, 3) do
+			P(format("   %s = item %s", tostring(results[i][Const.NAME]), tostring(results[i][Const.ITEMID])))
+		end
 	end
 	local id = ItemIDByName(name)
 	P("Resolved ID: " .. tostring(id))
@@ -612,7 +710,7 @@ end
 local tipCache = {}
 
 local function AddTooltip(tooltip, id)
-	if not id or not API() then return end
+	if not id or not Source() then return end
 	local cached = tipCache[id]
 	local e
 	if cached and GetTime() - cached.time < 2 then
@@ -969,7 +1067,7 @@ local function AttachPanel(ui)
 		local key = ui.selected()
 		shown = key
 		local ok, result = pcall(function()
-			local recipe = key and API() and ui.recipe(key)
+			local recipe = key and Source() and ui.recipe(key)
 			if recipe and ui.frame == "ProfessionsFrame" then Flaskonomics_NoteRecipe(key, recipe.product) end
 			return recipe and ProfessionText(recipe) or "Select a recipe"
 		end)

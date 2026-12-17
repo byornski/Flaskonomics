@@ -223,4 +223,39 @@ Flaskonomics_Presets = {
 	},
 	{ key = "combatrogue", title = "Combat Rogue", items = ROGUE },
 	{ key = "subrogue",    title = "Subtlety Rogue", items = ROGUE },
+	{
+		key = "furywarrior", title = "Fury Warrior",
+		items = {
+			-- Food
+			{ product = 20452,  name = "Smoked Desert Dumplings" },
+			{ product = 250070, name = "Bear Bruscitti", alt = true },
+			{ product = 250071, name = "Steaming Stag Steak", alt = true },
+			{ product = 250065, name = "Savory Stag Sliders", alt = true },
+			-- Weapon buffs (one per weapon)
+			{ product = 12643,  name = "Dense Weightstone" },
+			{ product = 12404,  name = "Dense Sharpening Stone", alt = true },
+			{ product = 3829,   name = "Frost Oil", alt = true },
+			{ product = 3824,   name = "Shadow Oil", alt = true },
+			-- Flask
+			{ product = 13510,  name = "Flask of the Titans" },
+			-- Elixirs: strength, agility, attack power, physical damage
+			{ product = 9206,   name = "Elixir of Greater Strength" },
+			{ product = 250351, name = "Elixir of the Grizzly", alt = true },
+			{ product = 13452,  name = "Elixir of the Mongoose" },
+			{ product = 9187,   name = "Elixir of Greater Agility", alt = true },
+			{ product = 246948, name = "Distilled Firewater" },
+			{ product = 247755, name = "Elixir of Minor Force" },
+			-- Armor and health (Phalanx covers both)
+			{ product = 250329, name = "Elixir of the Phalanx" },
+			{ product = 13445,  name = "Elixir of Greater Defense", alt = true },
+			{ product = 250335, name = "Elixir of Greater Fortitude", alt = true },
+			-- Health regeneration
+			{ product = 3826,   name = "Troll's Blood Elixir" },
+			-- Fire damage proc and its amplifiers
+			{ product = 12217,  name = "Dragonbreath Chili" },
+			{ product = 13454,  name = "Greater Arcane Elixir" },
+			{ product = 9155,   name = "Arcane Elixir", alt = true },
+			{ product = 6373,   name = "Elixir of Fire Power" },
+		},
+	},
 }

@@ -3,7 +3,8 @@
 # Flaskonomics
 
 A World of Warcraft: Forever addon that tells you whether to craft or buy your
-consumables, using [Auctioneer](https://auctioneeraddon.com/) scan data.
+consumables, using auction house prices from
+[Auctioneer](https://auctioneeraddon.com/) or Auctionator.
 
 ## Features
 
@@ -34,14 +35,19 @@ consumables, using [Auctioneer](https://auctioneeraddon.com/) scan data.
 | `/fko [item link or name]` | Reagent breakdown, cost and profit in chat |
 | `/fko sync` | Re-read all recipes from the game |
 | `/fko reset` | Reset lists to the defaults |
+| `/fko source [auctioneer\|auctionator]` | Show or choose the price source |
 
-Prices marked `*` are estimates from Auctioneer's market value, when nothing is
-currently listed.
+Prices marked `*` are estimates, used when nothing is currently listed: Auctioneer's
+market value, or an Auctionator price not seen in today's scans.
+
+With Auctioneer, bulk reagent buys are costed listing by listing. Auctionator only
+records the lowest price per item, so it prices every unit at that.
 
 ## Requirements
 
 - World of Warcraft: Forever
-- Auctioneer (Auc-Advanced)
+- Auctioneer (Auc-Advanced) or Auctionator. If both are installed, Auctioneer is used
+  unless you pick Auctionator with `/fko source auctionator`.
 
 ## Licence
 
