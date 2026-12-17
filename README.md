@@ -1,3 +1,5 @@
+<img src="media/logo.png" alt="CraftCost logo" width="128" align="right">
+
 # CraftCost
 
 A World of Warcraft: Forever addon that tells you whether to craft or buy your

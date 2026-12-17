@@ -3,3 +3,4 @@ package-as: CraftCost
 ignore:
   - README.md
   - .github
+  - media
