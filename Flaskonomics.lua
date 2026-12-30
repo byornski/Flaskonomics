@@ -1678,11 +1678,34 @@ local function CreateWindow()
 						local step = IsShiftKeyDown() and 5 or 1
 						-- Wanted can go down to -1: not wanted, row greyed out.
 						local low = col.stepper == "wanted" and -1 or 0
-						local count = max((counts[id] or 0) + spec[2] * step, low)
+						local count
+						local yield = max(floor(row.recipe.yield or 1), 1)
+						if col.stepper == "craft" and yield > 1 then
+							-- Shop: craft counts items, but each click is a whole
+							-- craft (e.g. +200 Thorium Shells), snapped to full crafts.
+							local crafts = (counts[id] or 0) / yield
+							crafts = spec[2] > 0 and floor(crafts) + step or math.ceil(crafts) - step
+							count = max(crafts, 0) * yield
+						else
+							count = max((counts[id] or 0) + spec[2] * step, low)
+						end
 						counts[id] = count ~= 0 and count or nil
 						if col.stepper ~= "wanted" and spec[2] > 0 then self.OpenShopping() end
 						self:Refresh()
 					end)
+					if col.stepper == "craft" then
+						b:SetScript("OnEnter", function(btn)
+							local recipe = row.recipe
+							if not recipe then return end
+							local yield = max(floor(recipe.yield or 1), 1)
+							GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+							GameTooltip:AddLine(format("%s one craft (%d %s)", spec[2] > 0 and "Add" or "Remove",
+								yield, GetItemInfo(recipe.product) or recipe.name))
+							GameTooltip:AddLine("Shift-click: 5 crafts", 0.7, 0.7, 0.7)
+							GameTooltip:Show()
+						end)
+						b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+					end
 					buttons[#buttons + 1] = b
 				end
 				row.steppers[col.stepper] = buttons
