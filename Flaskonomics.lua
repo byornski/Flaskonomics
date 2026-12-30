@@ -1244,12 +1244,16 @@ local function ShoppingList()
 	local function Price(list, fromBags)
 		local priced, total, estimated = {}, 0, false
 		for _, e in ipairs(list) do
-			local count = fromBags and e.count - (GetItemCount(e.id) or 0) or e.count
+			local have = fromBags and min(GetItemCount(e.id) or 0, e.count) or 0
+			local count = e.count - have
 			if count > 0 then
 				local cost, est = BuyCost({ id = e.id, vendor = e.vendor, price = e.price }, count)
-				priced[#priced + 1] = { id = e.id, count = count, cost = cost, est = est, vendor = e.vendor }
+				priced[#priced + 1] = { id = e.id, count = count, have = have, cost = cost, est = est, vendor = e.vendor }
 				if cost and total then total = total + cost else total = nil end
 				estimated = estimated or est
+			elseif have > 0 then
+				-- Already in bags: still listed (greyed) so it doesn't vanish.
+				priced[#priced + 1] = { id = e.id, count = have, covered = true, vendor = e.vendor }
 			end
 		end
 		return priced, total, estimated
@@ -1344,11 +1348,21 @@ local function CreateShoppingFrame(parent)
 			if #list == 0 then return end
 			lines[#lines + 1] = { text = "|cffffd100" .. heading .. "|r" }
 			for _, item in ipairs(list) do
-				lines[#lines + 1] = {
-					id = item.id,
-					text = format("%d x %s%s", item.count, ItemName(item.id), item.vendor and " |cff808080(vendor)|r" or ""),
-					cost = Money(item.cost, item.est),
-				}
+				if item.covered then
+					lines[#lines + 1] = {
+						id = item.id, grey = true,
+						text = format("|cff808080%d x %s|r", item.count, ItemName(item.id)),
+						cost = "|cff808080in bags|r",
+					}
+				else
+					lines[#lines + 1] = {
+						id = item.id,
+						text = format("%d x %s%s%s", item.count, ItemName(item.id),
+							item.vendor and " |cff808080(vendor)|r" or "",
+							(item.have or 0) > 0 and format(" |cff808080(+%d in bags)|r", item.have) or ""),
+						cost = Money(item.cost, item.est),
+					}
+				end
 			end
 			lines[#lines + 1] = { text = "|cff808080" .. heading .. " total|r", cost = Money(total, estimated) }
 		end
@@ -1387,6 +1401,8 @@ local function CreateShoppingFrame(parent)
 			row.icon:SetShown(line.id ~= nil)
 			if line.id then
 				row.icon:SetTexture(GetItemIcon(line.id) or "Interface\\Icons\\INV_Misc_QuestionMark")
+				row.icon:SetDesaturated(line.grey == true)
+				row.icon:SetAlpha(line.grey and 0.5 or 1)
 			end
 			row.name:ClearAllPoints()
 			row.name:SetPoint("LEFT", line.id and ICON_WIDTH or 0, 0)
